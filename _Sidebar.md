@@ -25,7 +25,9 @@
 *   **03-部署指南**
     *   [deployment-overview](03-部署指南-deployment-overview)
     *   [environment-config](03-部署指南-environment-config)
+    *   [github-secrets-setup](03-部署指南-github-secrets-setup)
     *   [manual-deploy](03-部署指南-manual-deploy)
+    *   [multi-node-cicd-evolution](03-部署指南-multi-node-cicd-evolution)
     *   [script-deploy](03-部署指南-script-deploy)
     *   [upgrade-rollback](03-部署指南-upgrade-rollback)
 *   **04-架构**
