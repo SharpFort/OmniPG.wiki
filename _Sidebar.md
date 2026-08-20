@@ -53,6 +53,7 @@
     *   [testing-overview](07-测试-testing-overview)
     *   [verify-scripts](07-测试-verify-scripts)
 *   **08-运维**
+    *   [apisix-port-hardening](08-运维-apisix-port-hardening)
     *   [audit-logging](08-运维-audit-logging)
     *   [backup-restore](08-运维-backup-restore)
     *   [branch-strategy](08-运维-branch-strategy)
