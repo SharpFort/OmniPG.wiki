@@ -87,7 +87,7 @@ SQL
 # 2) Schema 与授权（app_owner 执行）
 PGPASSWORD=dev_password_change_me psql -h 127.0.0.1 -U app_owner -d app_db \
   -v ON_ERROR_STOP=1 -f db/init/02-schemas.sql
-#    => api_v1_sys（027 改名链兼容，新代码不用）/ api_v1_public / net；USAGE 授权；pg_net 收紧（不存在 extensions schema）
+#    => api_v1_public / net；USAGE 授权；pg_net 收紧（不存在 extensions schema）
 
 # 3) 枚举前置（bootstrap 子集；迁移 059/060 引用 src 枚举）
 for f in db/src/public/types/*.sql; do
@@ -146,7 +146,7 @@ curl -sf http://localhost:3100/ | head -c 100   # OpenAPI JSON
 | PGRST\_DB\_PRE\_REQUEST | （空） | （已退役移除，2026-08-19 对齐） |
 | 端口映射 | 3100:3000 | server-port 3000 |
 
-**暴露层（当前事实）**：运行态单 schema `api_v1_public`（`db/api_v1/` 目录含 `_shared`（模块排序前缀）/ `public`）。`db/init/02-schemas.sql` 还创建遗留空 schema `api_v1_sys`（027 改名链兼容，新代码不用）；**不存在 extensions schema**。sales/inventory 测试模块已退役（063；`postgrest.conf` 声明与 `db/api_1_*`、`db/api_v1/inventory` 占位目录已于 2026-08-19 清理，按需重建时再补）。
+**暴露层（当前事实）**：运行态单 schema `api_v1_public`（`db/api_v1/` 目录含 `_shared`（模块排序前缀）/ `public`）；**不存在 extensions schema**。sales/inventory 测试模块已退役（063；相关声明与占位目录已于 2026-08-19 清理，按需重建时再补）。
 
 **JWT 算法**：开发环境 HS256（`JWKS_JSON` 对称密钥）；staging/production 指向 Logto JWKS 公钥（RS256——compose 与 .env 注释写 ES384，口径不一致，需以 Logto 实际配置核实）。
 
@@ -177,7 +177,7 @@ bash ../scripts/init-apisix-routes.sh   # 需 gateway/.env 的 APISIX_ADMIN_KEY 
 | logto\_proxy | `/logto/*` | 60 | Logto 同源代理，`^/logto/(.*)` → `/$1` |
 | webhook\_logto | `POST /rpc/webhook_logto` | 95 | HMAC-SHA256 验签（`logto-signature-sha-256` vs rawBody），无 jwt-auth |
 | ensure\_user | `POST /rpc/ensure_user` | 80 | jwt-auth（`key_claim_name: sub`），登录 JIT 建档 |
-| api\_v1\_public | `/api/v1/sys/*` | 50 | 重写 `^/api/v1/sys/(.*)` → `/$1`，jwt-auth（URL 前缀 /api/v1/sys/\* 映射 api\_v1\_public） |
+| api\_v1\_public | `/api/v1/public/*` | 50 | 重写 `^/api/v1/public/(.*)` → `/$1`，jwt-auth（URL 前缀 /api/v1/public/\* 映射 api\_v1\_public） |
 | rpc\_all | `/rpc/*` | 40 | 全部 RPC，jwt-auth |
 | catch\_all | `/*` | 10 | 兜底，jwt-auth |
 
@@ -251,7 +251,7 @@ curl -sf http://localhost:8082/ | head -c 100
 curl -sf http://localhost:9180/apisix/admin/routes -H "X-API-KEY: $APISIX_ADMIN_KEY"
 ```
 
-验收重点：PostgREST OpenAPI 完整（>2000 字符）、APISIX 路由 8 条、Logto OIDC discovery 可访问、`/api/v1/sys/*` 无 token 401 / 带 Logto token 200、镜像表只读。
+验收重点：PostgREST OpenAPI 完整（>2000 字符）、APISIX 路由 8 条、Logto OIDC discovery 可访问、`/api/v1/public/*` 无 token 401 / 带 Logto token 200、镜像表只读。
 
 ## 与脚本的对应关系
 

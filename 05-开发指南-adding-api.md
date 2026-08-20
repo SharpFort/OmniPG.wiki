@@ -69,7 +69,7 @@ make migrate            # 或 make migrate-status 先看状态
 | --- | --- | --- |
 | `functions/` | 底层函数（无前缀 public schema） | `has_permission.sql`、`current_tenant_id.sql`、`update_updated_at.sql` |
 | `triggers/` | `CREATE TRIGGER` | `trg_audit_iam_menu.sql`、`trg_updated_at.sql` |
-| `views/` | 内部兼容视图 | `sys_user.sql`、`casbin_rule.sql`（兼容投影） |
+| `views/` | 内部兼容视图（已移除，2026-08-20） | `sys_user.sql`、`casbin_rule.sql` 已删除 |
 | `types/` | 枚举（bootstrap 前置） | `scope_type.sql`、`menu_type.sql` |
 | `templates/` | 审计字段模板参考 | `audit_fields.sql` |
 | `privileges/` | RLS 策略集中清单 | `rls_policies.sql` |
@@ -112,7 +112,7 @@ WITH CHECK (tenant_id = current_tenant_id());
 
 ## Step 3：在 api\_v1 建对外视图或 RPC
 
-**Schema 布局**（以 `db/init/02-schemas.sql` 为准）：`public`（核心业务 + 函数/触发器/RLS）、`api_v1_public`（对外暴露视图/RPC）、`api_v1_sys`（027 改名链兼容，新代码不用）、`net`（pg\_net 宿主）；**不存在 extensions schema**。`db/api_v1/` 下按域分子目录（`_shared` / `inventory` / `public`，当前活跃模块 public，实际内容全部在此；`api_v1_sales` / `api_v1_inventory` 仅存在于参考配置与历史空目录）。**PostgREST 运行态以 compose 为权威：单 schema `api_v1_public`**。新增 API 默认落在 `db/api_v1/public/`：
+**Schema 布局**（以 `db/init/02-schemas.sql` 为准）：`public`（核心业务 + 函数/触发器/RLS）、`api_v1_public`（对外暴露视图/RPC）、`net`（pg\_net 宿主）；**不存在 extensions schema**。`db/api_v1/` 下按域分子目录（`_shared` / `public`，当前活跃模块 public，实际内容全部在此）。**PostgREST 运行态以 compose 为权威：单 schema `api_v1_public`**。新增 API 默认落在 `db/api_v1/public/`：
 
 *   **视图**：`db/api_v1/public/views/<name>.sql` —— 视图名 = 底层表名（如 `users`、`iam_menu`）或 `v_*` 列表视图（如 `v_user_list`、`v_role_list`）；视图负责脱敏（例如 `users` 视图不暴露 password\_hash）。
 *   **RPC**：`db/api_v1/public/rpc/rpc_<动词>_<名词>.sql` —— CRUD 类 RPC 统一 `rpc_` 前缀；历史函数（`get_user_menu`、`get_role_permissions`、`search_users`、`update_config`、`webhook_logto`、`ensure_user` 等）保留原名。新模块的视图/RPC 放对应域子目录（`db/api_v1/<域>/`），并同步声明到 `apply-src.sh` 的 `API_MODULES` 与 postgrest 的 `db-schemas`。
@@ -238,13 +238,13 @@ curl -s "http://localhost:3100/v_user_list?select=id,username,email&limit=5" \
 | `webhook_logto` | 95 | `POST /rpc/webhook_logto` | → PostgREST，`serverless-pre-function` HMAC-SHA256 验签（`logto-signature-sha-256`） | 无 jwt-auth（web\_anon） |
 | `ensure_user` | 80 | `POST /rpc/ensure_user` | → PostgREST | jwt-auth（`key_claim_name: sub`） |
 | `logto_proxy` | 60 | `/logto/*` | → Logto 同源代理（去 `/logto` 前缀） | 公开 |
-| `api_v1_public` | 50 | `/api/v1/sys/*` | → `/$1`（去前缀映射 api\_v1\_public） | jwt-auth |
+| `api_v1_public` | 50 | `/api/v1/public/*` | → `/$1`（去前缀映射 api\_v1\_public） | jwt-auth |
 | `rpc_all` | 40 | `/rpc/*` | → PostgREST `/rpc/*` | jwt-auth |
 | `catch_all` | 10 | `/*` | 兜底 → PostgREST | jwt-auth |
 
 > `api_v1_sales`/`api_v1_inventory` 路由已于 2026-08-15 退役（测试模块移除），不在目标路由集内。
 
-一般新增 API **不需要改路由**（`/rpc/*` 与 `/api/v1/sys/*` 已通配）。只有需要独立路径/公开访问/特殊校验时才新增，例如：
+一般新增 API **不需要改路由**（`/rpc/*` 与 `/api/v1/public/*` 已通配）。只有需要独立路径/公开访问/特殊校验时才新增，例如：
 
 ```bash
 curl -s -X PUT http://localhost:9180/apisix/admin/routes/xxx_route \

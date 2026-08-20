@@ -184,7 +184,7 @@ PostgREST 把 JWT claims 注入 `request.jwt.claims`（GUC），策略直接消�
 | 吸收点 | 现状落点 |
 | --- | --- |
 | RBAC 数据模型（角色 → 资源绑定） | iam\_role\_menu（单表化后）+ iam\_menu.api\_code |
-| casbin\_rule 扁平策略视图思想 | db/src/public/views/casbin\_rule.sql 双段投影（API 段 = role\_menu→button 行 api\_url/api\_method；菜单段 = router/'menu'），供测试/兼容 |
+| casbin\_rule 扁平策略视图思想 | 已随 2026-08-20 兼容视图清理移除（不再借鉴 Casbin 模型）；授权数据以 iam\_role\_menu → iam\_menu 为准 |
 | Role-in-JWT 优化（用户数退出授权路径） | roles claim 注入，授权判定零用户查询 |
 | role\_code 作为策略主体（v0） | role.role\_code 生成列 = Logto 角色名，绑定表 join key |
 

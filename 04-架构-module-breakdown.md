@@ -1,6 +1,6 @@
 # 模块划分
 
-> 本章按数据库 schema 划分模块边界：public 承载核心业务与授权，对外暴露层为多 schema（api\_v1\_public 现行 + api\_v1\_sales / api\_v1\_inventory 声明/退役），extensions（net/cron 等）是扩展宿主。表/对象清单以 db/ 下实际 SQL 为准。
+> 本章按数据库 schema 划分模块边界：public 承载核心业务与授权，对外暴露层为单 schema `api_v1_public`（sales/inventory 测试域已退役、占位目录已清理），extensions（net/cron 等）是扩展宿主。表/对象清单以 db/ 下实际 SQL 为准。
 
 ## schema 一览
 
@@ -9,12 +9,11 @@
 | public | 核心业务：镜像表、自主表、授权、审计、日志、IP 归属；全部业务函数/触发器/视图/RLS | db/src/public/、db/migrations/public/ | 物理表 24 张（064 镜像 6 + 065 业务 18），另含 schema\_migrations |
 | api\_v1\_public | 对外 API 暴露层（现行）：视图投影（视图名 = 底层表名）+ RPC 包装函数 | db/api\_v1/public/ | 只放投影与包装，不放物理表；29 视图 + 44 RPC 全部在此 |
 | ~~api\_v1\_sales / api\_v1\_inventory~~ | ~~对外 API 暴露层声明~~ | 2026-08-15 退役；2026-08-19 从 postgrest.conf 移除、占位目录已清理；运行态只暴露 api\_v1\_public |
-| api\_v1\_sys | 027 改名链兼容（历史迁移引用），遗留空 schema | db/init/02-schemas.sql | init 幂等创建 |
 | net | pg\_net 扩展宿主 schema | 扩展管理 | owner=postgres；已对 authenticated REVOKE EXECUTE（SSRF 防护，02-schemas） |
 | cron | pg\_cron 扩展宿主 schema | 扩展管理（Pigsty 集群级） | cron.job / cron.job\_run\_details |
 | 扩展（非 schema） | **不存在 extensions schema**：pgcrypto/pgtap 装在 public，pg\_net 宿主 net，pg\_cron 宿主 cron；ip2region/GeoLite2 离线表在 public；说明文档见 wiki/01-项目简介/extensions/ | wiki/01-项目简介/extensions/、infra/pigsty.yml | 以 infra/pigsty.yml 为权威 |
 
-> schema 现实（以 db/init/02-schemas.sql 为准）：public、api\_v1\_public、api\_v1\_sys（027 改名链兼容，新代码不用）、net（pg\_net 宿主）——**不存在 extensions schema**，也不存在 api\_v1\_sales / api\_v1\_inventory schema（postgrest.conf 声明已于 2026-08-19 移除）。db/api\_v1/ 下含 \_shared（空，apply-src API 模块排序前缀 *shared 在前）、public（实际内容）。兼容视图 public.sys\_user（users+user\_profile 投影，password\_hash 恒 NULL，Logto 管密码）与 public.casbin\_rule（055 双段投影：API 段=iam\_role\_menu→iam\_menu 按钮行端点、菜单段=router）是刻意保留的兼容层，非未清理的 sys* 残留。
+> schema 现实（以 db/init/02-schemas.sql 为准）：public、api\_v1\_public、net（pg\_net 宿主）——**不存在 extensions schema**，也不存在 api\_v1\_sales / api\_v1\_inventory schema（postgrest.conf 声明已于 2026-08-19 移除）。db/api\_v1/ 下含 \_shared（空，apply-src API 模块排序前缀 \_shared 在前）、public（实际内容）。原兼容视图 public.sys\_user / public.casbin\_rule 已于 2026-08-20 移除（不再借鉴 Casbin 权限模型）。
 
 ## public：核心业务层
 
@@ -38,7 +37,7 @@
 | types/ | 原生 ENUM | scope\_type、iam\_menu\_type、audit\_operation、gender |
 | templates/ | 审计字段模板（建表参考，非执行对象） | audit\_fields.sql |
 | privileges/ | RLS 策略集中清单 | rls\_policies.sql（20 个策略） |
-| views/ | 兼容层视图（刻意保留，非 sys\_ 残留） | casbin\_rule（055 双段投影：API 段=iam\_role\_menu→iam\_menu 按钮行端点、菜单段=router）、sys\_user（users+user\_profile 投影，security\_invoker，password\_hash 恒 NULL） |
+| views/ | 兼容视图已移除（2026-08-20） | `sys_user` / `casbin_rule` 已删除；用户查询直接走 `public.users` + `user_profile` |
 
 ## api\_v1：对外暴露层
 

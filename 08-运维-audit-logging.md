@@ -75,7 +75,7 @@
 | 对象 | 说明 |
 | --- | --- |
 | api\_v1\_public.audit\_log | 只读视图：id, table\_name, operation, old\_data, new\_data, user\_id, tenant\_id, created\_at |
-| api\_v1\_public.v\_audit\_log\_detail | 含 username、tenant\_name（LEFT JOIN sys\_user 兼容视图 / tenants） |
+| api\_v1\_public.v\_audit\_log\_detail | 含 username、tenant\_name（LEFT JOIN users 镜像 / tenants） |
 | api\_v1\_public.v\_audit\_log\_timeline | 按天聚合：log\_date, table\_name, operation, change\_count, unique\_users |
 | api\_v1\_public.search\_audit\_log(p\_query, p\_table\_name, p\_operation, p\_start\_date, p\_end\_date, p\_limit, p\_offset) | 搜索（INVOKER + RLS；LIMIT 上限 100）；源码文件为 rpc\_search\_audit\_log.sql |
 | api\_v1\_public.get\_audit\_log\_timeline(p\_start\_date, p\_end\_date) | 时间线（默认近 7 天） |
@@ -84,12 +84,12 @@
 
 ```bash
 # 最近 20 条审计（经网关）
-curl -s 'http://localhost:9080/api/v1/sys/rpc/search_audit_log' \
+curl -s 'http://localhost:9080/api/v1/public/rpc/search_audit_log' \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"p_limit":20}'
 
 # 按表名模糊 + 时间范围
-curl -s 'http://localhost:9080/api/v1/sys/rpc/search_audit_log' \
+curl -s 'http://localhost:9080/api/v1/public/rpc/search_audit_log' \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"p_table_name":"department","p_start_date":"2026-08-01T00:00:00Z"}'
 ```
@@ -112,7 +112,7 @@ id bigserial、tenant\_id text（NULL = 登录前阶段）、user\_id text（无
 | api\_v1\_public.rpc\_search\_login\_logs(p\_user\_id, p\_result, p\_from, p\_to, p\_limit, p\_offset, p\_login\_type, p\_region) | 分页搜索；**需权限点 public:login-log:list**（否则 42501）；非超管仅能查本租户成员（user\_tenants 关联）；LIMIT 上限 100 |
 
 ```bash
-curl -s 'http://localhost:9080/api/v1/sys/rpc/rpc_search_login_logs' \
+curl -s 'http://localhost:9080/api/v1/public/rpc/rpc_search_login_logs' \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"p_result":"success","p_limit":20,"p_offset":0}'
 ```
@@ -139,8 +139,8 @@ log\_operate(p\_module, p\_action, p\_target\_type, p\_target\_id, p\_result, p\
 | api\_v1\_public.rpc\_list\_cron\_job\_runs(p\_limit int DEFAULT 100) | cron.job\_run\_details | 执行记录：runid, jobid, status, return\_message, start\_time, end\_time；LIMIT 上限 1000 |
 
 ```bash
-curl -s 'http://localhost:9080/api/v1/sys/rpc/rpc_list_cron_jobs' -H "Authorization: Bearer $TOKEN"
-curl -s 'http://localhost:9080/api/v1/sys/rpc/rpc_list_cron_job_runs' -H "Authorization: Bearer $TOKEN" \
+curl -s 'http://localhost:9080/api/v1/public/rpc/rpc_list_cron_jobs' -H "Authorization: Bearer $TOKEN"
+curl -s 'http://localhost:9080/api/v1/public/rpc/rpc_list_cron_job_runs' -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"p_limit":20}'
 ```
 
