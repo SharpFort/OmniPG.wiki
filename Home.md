@@ -10,10 +10,10 @@
 | --- | --- | --- |
 | 基础设施 | Pigsty v4.4.0 | 拉起 PostgreSQL 18 集群与周边组件（pgBouncer、Redis、etcd、监控） |
 | 数据库 | PostgreSQL 18 + 扩展 | 业务数据、RPC、视图、触发器、RLS 均在库内实现（db/） |
-| API 层 | PostgREST v14.15 | 将 api\_v1\_public 的视图/RPC 自动暴露为 REST（宿主 3100） |
+| API 层 | PostgREST v14.15 | 将 api\_v1\_platform 的视图/RPC 自动暴露为 REST（宿主 3100） |
 | 网关 | APISIX 3.17.0 | 统一入口、路由、jwt-auth 验签、webhook HMAC 验签、CORS（etcd 存储） |
 | 认证授权 | Logto OSS v1.42 | OIDC 认证、组织/角色管理、Webhook 事件推送；授权判定在 PG（RLS + has\_permission） |
-| 迁移 | dbmate | 数据表演进管理（db/migrations/public，当前 v0.1.0 基线 064/065/066） |
+| 迁移 | dbmate | 数据表演进管理（db/migrations/platform，当前 v0.1.0 基线 064/065/066） |
 | 测试 | pgTAP + E2E | 数据库单元测试与端到端集成测试（make test） |
 
 ## 快速导航

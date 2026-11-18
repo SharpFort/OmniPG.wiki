@@ -29,12 +29,12 @@ APISIX 是本项目唯一对外的 API 网关（入口 9080），负责 JWT 验�
 | 9443 | APISIX 数据面 HTTPS | —（未映射宿主） | 预留；需要时由外层 LB/反代终结 TLS，或配置 ssl 证书后恢复映射 |
 | 9180 | APISIX Admin API + Dashboard | 9180 | REST 管理接口；浏览器 `http://localhost:9180/ui`；仅内网管理（allow\_admin 收窄私网段） |
 | 7085 | APISIX Status API | 127.0.0.1:7085 | 健康探针 `GET /status` → `{"status":"ok"}`；仅本机回环 |
-| 3100 | PostgREST | 3000 | 调试/OpenAPI 直连；**业务必须走 9080** |
-| 8082 | Swagger UI | 8080 | `API_URL` 指向 PostgREST（${PGRST\_PORT}） |
+| 3100 | PostgREST | 3000 | 调试/OpenAPI 直连；**业务必须走 9080**（OpenAPI Base URL 亦为 9080） |
+| 8082 | Swagger UI | 8080 | `API_URL` 指向 PostgREST（${PGRST\_PORT}=3100，拉 spec）；Base URL 显示 9080（网关入口） |
 | 3001 | Logto Core / OIDC / Management API | 3001 | 签发 token、`/oidc/.well-known/openid-configuration` |
 | 3002 | Logto Admin Console | 3002 | 管理员控制台 |
 | —（不映射） | etcd | 2379 | 容器间 `app-etcd:2379` |
-| 6432 | pgBouncer（宿主 Pigsty） | — | PostgREST/Logto 经 `host.docker.internal:6432` 连接 |
+| 6432 | pgBouncer（宿主 Pigsty） | — | PostgREST 经 `host.docker.internal:6432` 连接；Logto 走宿主 PG `5433` |
 
 > ⚠️ 历史文档（服务访问速查手册，已归档）与 `scripts/verify-stack.sh`、`scripts/start.sh` 仍写 PostgREST=3001、Casdoor=8000——那是 Logto 迁移前的旧值。**当前以本表为准**：3001 是 Logto，PostgREST 是 3100，Casdoor 已移除。
 
@@ -48,7 +48,7 @@ APISIX 是本项目唯一对外的 API 网关（入口 9080），负责 JWT 验�
 | `logto_proxy` | `/logto/*` | 全部 | 60 | `app-logto:3001` | `proxy-rewrite`：`^/logto/(.*)` → `/$1` | Logto 同源代理（前端 SDK 用 `http://localhost:9080/logto` 规避 CORS） |
 | `webhook_logto` | `/rpc/webhook_logto` | POST | 95 | `app-postgrest:3000` | `serverless-pre-function`：HMAC-SHA256 验签（`logto-signature-sha-256` vs rawBody） | **无 jwt-auth**（web\_anon 可调）；**禁止叠加 request-validation**（JSON 重排会破坏 rawBody 签名）；缺 `LOGTO_WEBHOOK_SIGNING_KEY` 时脚本 exit 1（fail-closed） |
 | `ensure_user` | `/rpc/ensure_user` | POST | 80 | `app-postgrest:3000` | `jwt-auth`（`key_claim_name: sub`） | 登录 JIT 建档兜底（见 [Logto Webhook 接入](06-API参考-LogtoWebhook接入)） |
-| `api_v1_public` | `/api/v1/public/*` | 全部 | 50 | `app-postgrest:3000` | `proxy-rewrite`：`^/api/v1/public/(.*)` → `/$1`；`jwt-auth`（`key_claim_name: sub`） | 视图/业务 API：`/api/v1/public/users` → PostgREST `/users` |
+| `api_v1_platform` | `/api/v1/platform/*` | 全部 | 50 | `app-postgrest:3000` | `proxy-rewrite`：`^/api/v1/platform/(.*)` → `/$1`；`jwt-auth`（`key_claim_name: sub`） | 视图/业务 API：`/api/v1/platform/users` → PostgREST `/users` |
 | `rpc_all` | `/rpc/*` | 全部 | 40 | `app-postgrest:3000` | `jwt-auth`（`key_claim_name: sub`） | 全部 RPC（`webhook_logto` 因优先级更高先命中） |
 | `catch_all` | `/*` | 全部 | 10 | `app-postgrest:3000` | `jwt-auth`（`key_claim_name: sub`） | 兜底：未匹配路径进 PostgREST 由其返回 404 |
 
@@ -58,13 +58,13 @@ APISIX 是本项目唯一对外的 API 网关（入口 9080），负责 JWT 验�
 
 | 对象 | 现状 | 判定 |
 | --- | --- | --- |
-| `scripts/init-apisix-routes.sh` | Logto 路由集（本页路由表的来源：logto\_jwks / logto\_proxy / webhook\_logto / ensure\_user / api\_v1\_public / rpc\_all / catch\_all 共 7 条），开头幂等清理 Casdoor 时代残留路由 | ✅ 唯一部署链入口（Makefile dev / deploy-all.sh / deploy-gateway.yml / deploy-gateway.yml 工作流） |
+| `scripts/init-apisix-routes.sh` | Logto 路由集（本页路由表的来源：logto\_jwks / logto\_proxy / webhook\_logto / ensure\_user / api\_v1\_platform / rpc\_all / catch\_all 共 7 条），开头幂等清理 Casdoor 时代残留路由 | ✅ 唯一部署链入口（Makefile dev / deploy-all.sh / deploy-gateway.yml / deploy-gateway.yml 工作流） |
 | ~~`gateway/apisix/apisix.yaml`~~ | ~~standalone 时代留档~~ | 2026-08-19 已删除 |
 | ~~`scripts/setup_apisix.sh`~~ | ~~Casdoor 时代初始化脚本~~ | 2026-08-19 已删除 |
-| PostgREST schema 配置 | **运行态以 `gateway/docker-compose.yml` 为权威**：`PGRST_DB_SCHEMAS=api_v1_public`（单 schema）、`PGRST_JWT_ROLE_CLAIM_KEY=.pg_role`、`PGRST_DB_EXTRA_SEARCH_PATH=api_v1_public,public`、`PGRST_MAX_ROWS=1000`、`PGRST_DB_PRE_REQUEST` 已清空、`PGRST_JWT_SECRET=$(JWKS_JSON)`；`gateway/postgrest/postgrest.conf` 仅为参考文件（2026-08-19 已与运行态对齐：单 schema api\_v1\_public、.pg\_role、无 pre-request） | ✅ compose 为运行态权威；引用 conf 时须注明“以 compose 为准” |
+| PostgREST schema 配置 | **运行态以 `gateway/docker-compose.yml` 为权威**：`PGRST_DB_SCHEMAS=api_v1_platform`（单 schema）、`PGRST_JWT_ROLE_CLAIM_KEY=.pg_role`、`PGRST_DB_EXTRA_SEARCH_PATH=api_v1_platform,platform,ext`、`PGRST_MAX_ROWS=1000`、`PGRST_DB_PRE_REQUEST` 已清空、`PGRST_JWT_SECRET=$(JWKS_JSON)`；`gateway/postgrest/postgrest.conf` 仅为参考文件（2026-08-19 已与运行态对齐：单 schema api\_v1\_platform、.pg\_role、无 pre-request） | ✅ compose 为运行态权威；引用 conf 时须注明“以 compose 为准” |
 | `scripts/verify-stack.sh` / `scripts/start.sh` | 已按 Logto 架构更新（2026-08-19）：8 项检查、路由预期 7 条、Logto OIDC、无 Casdoor/Syncer | ✅ 现行 |
 
-**Schema 布局（`db/init/02-schemas.sql`）**：`public`（核心业务：表/函数/触发器/RLS）、`api_v1_public`（对外暴露层：视图/RPC，027 定稿名）、`net`（pg\_net 扩展宿主）；**不存在 extensions schema**。PostgREST 运行态只暴露 `api_v1_public` 单 schema（compose 环境变量权威，见上表）。`db/api_v1/` 目录按 `_shared`/`public` 分域（当前仅 `public/` 下有实体 SQL 文件；sales/inventory 模块已于 2026-08-15 退役、占位目录已清理，按需重建）。URL 前缀 `/api/v1/public/*` 重写 `^/api/v1/public/(.*)` → `/$1`，落到 `api_v1_public`。
+**Schema 布局（`db/init/02-schemas.sql`）**：`platform`（核心业务：表/函数/触发器/RLS）、`api_v1_platform`（对外暴露层：视图/RPC，027 定稿名）、`net`（pg\_net 扩展宿主）、ext（扩展宿主：pgcrypto/pgtap 迁入）；public 让给 Logto（40 号方案）。PostgREST 运行态只暴露 `api_v1_platform` 单 schema（compose 环境变量权威，见上表）。`db/api_v1/` 目录按 `_shared`/`platform` 分域（当前仅 `platform/` 下有实体 SQL 文件；sales/inventory 模块已于 2026-08-15 退役、占位目录已清理，按需重建）。URL 前缀 `/api/v1/platform/*` 重写 `^/api/v1/platform/(.*)` → `/$1`，落到 `api_v1_platform`。
 
 ## 鉴权与安全插件
 
@@ -117,7 +117,7 @@ curl -s -X PUT http://localhost:9180/apisix/admin/plugin_metadata/jwt-auth \
 
 ## 新增一条路由的操作步骤
 
-以新增独立端点 `/public/foo` 为例：
+以新增独立端点 `/platform/foo` 为例：
 
 1.  **确认走 Admin API（etcd）**（`apisix.yaml` standalone 留档已于 2026-08-19 删除）。
 2.  用 PUT 创建路由（幂等，同 ID 覆盖）：
@@ -126,7 +126,7 @@ curl -s -X PUT http://localhost:9180/apisix/admin/plugin_metadata/jwt-auth \
 curl -s -X PUT http://localhost:9180/apisix/admin/routes/public_foo \
   -H "X-API-KEY: $APISIX_ADMIN_KEY" -H 'Content-Type: application/json' \
   -d '{
-    "uri": "/public/foo",
+    "uri": "/platform/foo",
     "methods": ["GET"],
     "upstream": {"type": "roundrobin", "nodes": {"app-postgrest:3000": 1}},
     "priority": 60
@@ -138,7 +138,7 @@ curl -s -X PUT http://localhost:9180/apisix/admin/routes/public_foo \
 
 ```bash
 curl -s http://localhost:9180/apisix/admin/routes -H "X-API-KEY: $APISIX_ADMIN_KEY"   # 列表确认
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:9080/public/foo             # 数据面实测
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:9080/platform/foo             # 数据面实测
 ```
 
 5.  需要长期固化的路由，**同步写进 `scripts/init-apisix-routes.sh`**（第 4 步 put 段），保证新环境一键重建。
@@ -153,7 +153,7 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:9080/public/foo       
     *   `curl -sf http://localhost:7085/status` → `{"status":"ok"}`
     *   `curl -sf http://localhost:9180/ui` → HTML（Dashboard）
     *   `curl -sf http://localhost:9080/logto/oidc/.well-known/openid-configuration` → Logto 同源代理
-    *   无 token 访问 `http://localhost:9080/api/v1/public/users` → 401（jwt-auth）
+    *   无 token 访问 `http://localhost:9080/api/v1/platform/users` → 401（jwt-auth）
 *   ✅ 2026-08-19：`scripts/start.sh` / `scripts/verify-stack.sh` 已更新（无 Casdoor/Syncer）；CI `syncer-check` job 已移除。
 
 ***
