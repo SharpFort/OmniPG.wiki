@@ -41,10 +41,10 @@
 
 ## 项目状态
 
-*   当前主线：master（已收敛：feature/logto-authn 与 wiki 编写成果全部合并，旧分支已归档删除）
+*   当前主线：main（已收敛：feature/logto-authn 与 wiki 编写成果全部合并，旧分支已归档删除）
 *   代码基线：v0.1.0（迁移 064/065/066）
 *   认证授权演进：casbin / casdoor → **Logto**（认证）+ **RLS / has\_permission**（授权，吸收 casbin 的 RBAC 思路）
 *   ✅ 2026-08-19 网关侧收敛：Casdoor / Syncer 残留已清理（setup\_apisix.sh、apisix.yaml、verify-webhook/ 已删除；部署链统一 init-apisix-routes.sh；ci.yml syncer-check 已移除）
-*   分支策略：master 单主线 + 短生命周期分支，收敛已于 2026-08-18 完成（见 [分支策略](08-运维-分支策略)）
+*   分支策略：main 单主线 + 短生命周期分支，收敛已于 2026-08-18 完成（见 [分支策略](08-运维-分支策略)）
 
 > 说明：本 wiki 以当前代码为准编写；历史过程文档 docs/ 已在 wiki 完成后归档清理（git 历史可查）。

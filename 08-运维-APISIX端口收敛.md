@@ -217,4 +217,4 @@ cd gateway && docker compose up -d --force-recreate apisix
 *   [安全（端口收敛清单）](08-运维-安全设计)
 *   [部署指南总览](03-部署指南-部署总览)
 *   [环境配置（APISIX 端口变量）](03-部署指南-环境配置)
-*   [21 号审查文档（APISIX 全栈部署可行性分析）](https://github.com/SharpFort/OmniPG/blob/master/docs/审查文档/21-APISIX全栈部署可行性分析-网关AdminAPI与Dashboard.md)
+*   [21 号审查文档（APISIX 全栈部署可行性分析）](https://github.com/SharpFort/OmniPG/blob/main/docs/审查文档/21-APISIX全栈部署可行性分析-网关AdminAPI与Dashboard.md)
