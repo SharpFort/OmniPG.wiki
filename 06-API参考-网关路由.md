@@ -78,9 +78,9 @@ curl -s -X PUT http://localhost:9180/apisix/admin/plugin_metadata/jwt-auth \
   -d '{"algorithm":"RS256","key":"<JWKS_JSON字符串>"}'
 ```
 
-业务路由的 `jwt-auth` 配置 `key_claim_name: "sub"`（把 JWT 的 `sub` 当 consumer 标识）。验签通过后原样转发 `Authorization` 头给 PostgREST 二次验签。
+业务路由的 `jwt-auth` 配置 `key_claim_name: "iss"`（2026-11-22 修复：`iss` 同环境恒定，单 consumer `logto-users` 覆盖全部用户；此前 `sub` 要求按用户逐一建 consumer，且 consumer 只存于 etcd、Dashboard 手工维护，清卷/冷启动即全量 401）。consumer 由 `init-apisix-routes.sh` \[2.5] 步骤自动引导（ES384 公钥从 Logto JWKS 现场派生 PEM，幂等可重放）。验签通过后原样转发 `Authorization` 头给 PostgREST 二次验签。
 
-> 算法口径：开发环境 `gateway/.env` / `.env.development` 的 `JWKS_JSON` 默认是 **HS256 对称密钥**（kty=oct，`PGRST_JWT_SECRET=$(JWKS_JSON)` 直接作为 PostgREST 验签密钥）；staging/production 应指向 Logto JWKS 公钥，`init-apisix-routes.sh` 按 **RS256** 配置 APISIX jwt-auth 元数据。`gateway/docker-compose.yml` 注释与 `.env.staging`/`.env.production` 中出现 ES384 字样，口径不一致——最终以 Logto 实际签发的 JWKS/配置为准（TODO 核实）。
+> 算法口径：Logto 实际签发 **ES384**（JWKS kty=EC, crv=P-384）；`PGRST_JWT_SECRET=$(JWKS_JSON)` 由 PostgREST v12+ 原生按 JWKS 解析验签。`init-apisix-routes.sh` 的 plugin\_metadata 写入仅为兼容留档（APISIX 3.17 jwt-auth 不读取 metadata，真实验签走 consumer 凭据）。
 
 ### webhook 验签（serverless-pre-function）
 
